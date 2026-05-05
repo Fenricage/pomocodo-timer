@@ -2,16 +2,22 @@ import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
-function Card({ className, ...props }: React.ComponentProps<'div'>): React.JSX.Element {
+function Card({ className, children, ...props }: React.ComponentProps<'div'>): React.JSX.Element {
   return (
     <div
       data-slot="card"
       className={cn(
-        'flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm',
+        'relative flex flex-col gap-6 rounded-none border border-border bg-card py-6 text-card-foreground shadow-sm',
         className
       )}
       {...props}
-    />
+    >
+      <span className="pointer-events-none absolute -top-3 -left-1 text-muted-foreground">+</span>
+      <span className="pointer-events-none absolute -top-3 -right-1 text-muted-foreground">+</span>
+      <span className="pointer-events-none absolute -bottom-3 -left-1 text-muted-foreground">+</span>
+      <span className="pointer-events-none absolute -right-1 -bottom-3 text-muted-foreground">+</span>
+      {children}
+    </div>
   )
 }
 

@@ -33,6 +33,7 @@ type Hotkeys = {
 }
 
 type HotkeyModifier = 'alt' | 'ctrl' | 'ctrlShift'
+type Theme = 'light' | 'dark' | 'gruvbox'
 
 const MODE_LABEL: Record<Mode, string> = {
   work: 'Work',
@@ -50,6 +51,7 @@ const DEFAULT_HOTKEYS: Hotkeys = {
   pause: 'KeyP'
 }
 const DEFAULT_HOTKEY_MODIFIER: HotkeyModifier = 'alt'
+const DEFAULT_THEME: Theme = 'light'
 
 const LONG_BREAK_EVERY = 4
 const STORAGE_KEY = 'pomodoro-settings-v1'
@@ -64,6 +66,7 @@ type PersistedState = {
   updatedAt: number
   hotkeys: Hotkeys
   hotkeyModifier: HotkeyModifier
+  theme: Theme
 }
 
 type InitialState = {
@@ -75,6 +78,7 @@ type InitialState = {
   isRunning: boolean
   hotkeys: Hotkeys
   hotkeyModifier: HotkeyModifier
+  theme: Theme
 }
 
 function isValidDuration(value: unknown): value is number {
@@ -87,6 +91,10 @@ function isValidHotkeyCode(value: unknown): value is string {
 
 function isValidHotkeyModifier(value: unknown): value is HotkeyModifier {
   return value === 'alt' || value === 'ctrl' || value === 'ctrlShift'
+}
+
+function isValidTheme(value: unknown): value is Theme {
+  return value === 'light' || value === 'dark' || value === 'gruvbox'
 }
 
 function normalizeHotkeyInput(value: string): string {
@@ -120,6 +128,7 @@ function parsePersistedState(raw: string | null): PersistedState | null {
     const updatedAt = parsed.updatedAt
     const hotkeys = parsed.hotkeys
     const hotkeyModifier = parsed.hotkeyModifier
+    const theme = parsed.theme
 
     if (mode !== 'work' && mode !== 'shortBreak' && mode !== 'longBreak') return null
     if (typeof completedWorkSessions !== 'number' || completedWorkSessions < 0) return null
@@ -130,6 +139,7 @@ function parsePersistedState(raw: string | null): PersistedState | null {
     if (!hotkeys || typeof hotkeys !== 'object') return null
     if (!isValidHotkeyCode(hotkeys.start) || !isValidHotkeyCode(hotkeys.pause)) return null
     if (!isValidHotkeyModifier(hotkeyModifier)) return null
+    if (theme !== undefined && !isValidTheme(theme)) return null
     if (!durations || typeof durations !== 'object') return null
     if (!isValidDuration(durations.work)) return null
     if (!isValidDuration(durations.shortBreak)) return null
@@ -147,6 +157,7 @@ function parsePersistedState(raw: string | null): PersistedState | null {
         pause: hotkeys.pause
       },
       hotkeyModifier,
+      theme: theme ?? DEFAULT_THEME,
       durations: {
         work: durations.work,
         shortBreak: durations.shortBreak,
@@ -163,6 +174,7 @@ function getInitialState(): InitialState {
   const durations = persisted?.durations ?? DEFAULT_DURATIONS
   const hotkeys = persisted?.hotkeys ?? DEFAULT_HOTKEYS
   const hotkeyModifier = persisted?.hotkeyModifier ?? DEFAULT_HOTKEY_MODIFIER
+  const theme = persisted?.theme ?? DEFAULT_THEME
   const mode = persisted?.mode ?? 'work'
 
   if (!persisted) {
@@ -174,7 +186,8 @@ function getInitialState(): InitialState {
       remainingSeconds: durations[mode] * 60,
       isRunning: false,
       hotkeys,
-      hotkeyModifier
+      hotkeyModifier,
+      theme
     }
   }
 
@@ -187,7 +200,8 @@ function getInitialState(): InitialState {
       remainingSeconds: persisted.remainingSeconds,
       isRunning: false,
       hotkeys,
-      hotkeyModifier
+      hotkeyModifier,
+      theme
     }
   }
 
@@ -202,7 +216,8 @@ function getInitialState(): InitialState {
     remainingSeconds,
     isRunning: remainingSeconds > 0,
     hotkeys,
-    hotkeyModifier
+    hotkeyModifier,
+    theme
   }
 }
 
@@ -223,6 +238,7 @@ function App(): React.JSX.Element {
   const [draftHotkeyModifier, setDraftHotkeyModifier] = useState<HotkeyModifier>(
     initialState.hotkeyModifier
   )
+  const [theme, setTheme] = useState<Theme>(initialState.theme)
   const [hotkeyError, setHotkeyError] = useState<string>('')
 
   const handleSessionEnd = useCallback((): void => {
@@ -299,8 +315,15 @@ function App(): React.JSX.Element {
 
   const progressPercent = useMemo(() => {
     const total = Math.max(1, durations[mode] * 60)
-    return Math.max(0, Math.min(100, (remainingSeconds / total) * 100))
+    return Math.max(0, Math.min(100, ((total - remainingSeconds) / total) * 100))
   }, [durations, mode, remainingSeconds])
+
+  const asciiProgressBar = useMemo(() => {
+    const barWidth = 24
+    const filled = Math.round((progressPercent / 100) * barWidth)
+    const empty = barWidth - filled
+    return `[${'#'.repeat(filled)}${'.'.repeat(empty)}] ${Math.round(progressPercent)}%`
+  }, [progressPercent])
 
   const displayTime = useMemo(() => {
     const minutes = Math.floor(remainingSeconds / 60)
@@ -339,6 +362,10 @@ function App(): React.JSX.Element {
   }
 
   useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+  }, [theme])
+
+  useEffect(() => {
     const payload: PersistedState = {
       durations,
       mode,
@@ -348,7 +375,8 @@ function App(): React.JSX.Element {
       isRunning,
       updatedAt: Date.now(),
       hotkeys,
-      hotkeyModifier
+      hotkeyModifier,
+      theme
     }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
   }, [
@@ -359,7 +387,8 @@ function App(): React.JSX.Element {
     hotkeys,
     isRunning,
     mode,
-    remainingSeconds
+    remainingSeconds,
+    theme
   ])
 
   return (
@@ -398,11 +427,8 @@ function App(): React.JSX.Element {
             </Button>
           </div>
           <div className="text-center text-6xl font-bold tracking-tight">{displayTime}</div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-primary transition-all"
-              style={{ width: `${progressPercent}%` }}
-            />
+          <div className="rounded-md border bg-muted/30 px-3 py-2 text-center text-sm">
+            {asciiProgressBar}
           </div>
           <div className="grid grid-cols-3 gap-2">
             <Button onClick={start} disabled={isRunning || remainingSeconds === 0}>
@@ -532,6 +558,35 @@ function App(): React.JSX.Element {
                   {hotkeyError ? (
                     <p className="mt-2 text-xs text-destructive">{hotkeyError}</p>
                   ) : null}
+                </div>
+                <div className="rounded-md border p-3">
+                  <p className="mb-2 text-sm text-muted-foreground">Тема</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={theme === 'light' ? 'default' : 'outline'}
+                      onClick={() => setTheme('light')}
+                    >
+                      Light
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={theme === 'dark' ? 'default' : 'outline'}
+                      onClick={() => setTheme('dark')}
+                    >
+                      Dark
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={theme === 'gruvbox' ? 'default' : 'outline'}
+                      onClick={() => setTheme('gruvbox')}
+                    >
+                      Gruvbox
+                    </Button>
+                  </div>
                 </div>
               </div>
               <DialogFooter>

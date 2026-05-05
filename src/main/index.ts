@@ -6,8 +6,13 @@ import icon from '../../resources/icon.png?asset'
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 300,
-    height: 300,
+    width: 600,
+    height: 600,
+    minWidth: 600,
+    minHeight: 600,
+    maxWidth: 600,
+    maxHeight: 600,
+    resizable: false,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),

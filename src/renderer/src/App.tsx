@@ -447,14 +447,14 @@ function App(): React.JSX.Element {
             <DialogTrigger asChild>
               <Button variant="ghost">Настроить</Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="grid h-screen w-screen max-h-none max-w-none grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-none p-4 sm:max-w-none">
               <DialogHeader>
                 <DialogTitle>Длительности</DialogTitle>
                 <DialogDescription>
                   Настрой рабочую и перерывные сессии в минутах.
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-3">
+              <div className="min-h-0 space-y-3 overflow-y-auto pr-1">
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Work</p>
                   <Input
@@ -589,7 +589,7 @@ function App(): React.JSX.Element {
                   </div>
                 </div>
               </div>
-              <DialogFooter>
+              <DialogFooter className="shrink-0 pt-2">
                 <Button onClick={applyDuration}>Сохранить</Button>
               </DialogFooter>
             </DialogContent>

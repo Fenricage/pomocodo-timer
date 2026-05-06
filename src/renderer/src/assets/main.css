@@ -79,6 +79,30 @@
   --scrollbar-thumb-hover: #a89984;
 }
 
+:root[data-theme='marathon'] {
+  --background: #0c0c0e;
+  --foreground: #e6e6ea;
+  --card: #141418;
+  --card-foreground: #e6e6ea;
+  --popover: #141418;
+  --popover-foreground: #e6e6ea;
+  --primary: #c2fe0b;
+  --primary-foreground: #0a0a0b;
+  --secondary: #1f1f24;
+  --secondary-foreground: #e6e6ea;
+  --muted: #1a1a1f;
+  --muted-foreground: #8f8f98;
+  --accent: #222818;
+  --accent-foreground: #d4fc4a;
+  --destructive: #ff4d4d;
+  --border: #2e2e36;
+  --input: #2e2e36;
+  --ring: #c2fe0b;
+  --scrollbar-track: #141418;
+  --scrollbar-thumb: #3a3a44;
+  --scrollbar-thumb-hover: #4d4d5c;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

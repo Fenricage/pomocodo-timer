@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, ipcMain, Notification } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { getStatsSummary, tryRecordCompletedSession } from './stats'
 
 function createWindow(): void {
   // Create the browser window.
@@ -60,6 +61,9 @@ app.whenReady().then(() => {
     if (!Notification.isSupported()) return
     new Notification({ title, body }).show()
   })
+
+  ipcMain.handle('stats:record', (_, mode: unknown) => tryRecordCompletedSession(mode))
+  ipcMain.handle('stats:get', () => getStatsSummary())
 
   createWindow()
 

@@ -3,7 +3,19 @@ import { electronAPI } from '@electron-toolkit/preload'
 
 // Custom APIs for renderer
 const api = {
-  notify: (title: string, body: string): Promise<void> => ipcRenderer.invoke('notify', title, body)
+  notify: (title: string, body: string): Promise<void> => ipcRenderer.invoke('notify', title, body),
+  recordCompletedSession: (
+    mode: 'work' | 'shortBreak' | 'longBreak'
+  ): Promise<boolean> => ipcRenderer.invoke('stats:record', mode),
+  getStatistics: (): Promise<{
+    totals: { work: number; shortBreak: number; longBreak: number }
+    recentDays: Array<{
+      date: string
+      work: number
+      shortBreak: number
+      longBreak: number
+    }>
+  }> => ipcRenderer.invoke('stats:get')
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

@@ -11,6 +11,7 @@ import {
   DialogTrigger
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { StatisticsDialogBody } from '@/StatisticsDialogBody'
 
 type Mode = 'work' | 'shortBreak' | 'longBreak'
 
@@ -26,7 +27,7 @@ type Hotkeys = {
 }
 
 type HotkeyModifier = 'alt' | 'ctrl' | 'ctrlShift'
-type Theme = 'light' | 'dark' | 'gruvbox'
+type Theme = 'light' | 'dark' | 'gruvbox' | 'marathon'
 
 const MODE_LABEL: Record<Mode, string> = {
   work: 'Work',
@@ -87,7 +88,12 @@ function isValidHotkeyModifier(value: unknown): value is HotkeyModifier {
 }
 
 function isValidTheme(value: unknown): value is Theme {
-  return value === 'light' || value === 'dark' || value === 'gruvbox'
+  return (
+    value === 'light' ||
+    value === 'dark' ||
+    value === 'gruvbox' ||
+    value === 'marathon'
+  )
 }
 
 function normalizeHotkeyInput(value: string): string {
@@ -227,8 +233,12 @@ function App(): React.JSX.Element {
   )
   const [theme, setTheme] = useState<Theme>(initialState.theme)
   const [hotkeyError, setHotkeyError] = useState<string>('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [statisticsOpen, setStatisticsOpen] = useState(false)
 
   const handleSessionEnd = useCallback((): void => {
+    void window.api.recordCompletedSession(mode)
+
     if (mode === 'work') {
       const nextCompleted = completedWorkSessions + 1
       const nextMode = nextCompleted % LONG_BREAK_EVERY === 0 ? 'longBreak' : 'shortBreak'
@@ -318,6 +328,14 @@ function App(): React.JSX.Element {
     return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
   }, [remainingSeconds])
 
+  const statusAsciiBox = useMemo(() => {
+    const cycle = `${completedWorkSessions % LONG_BREAK_EVERY}/${LONG_BREAK_EVERY}`
+    const inner = `Режим: ${MODE_LABEL[mode]} · Цикл: ${cycle}`
+    const rule = `+${'-'.repeat(inner.length + 2)}+`
+    const row = `| ${inner} |`
+    return `${rule}\n${row}\n${rule}`
+  }, [mode, completedWorkSessions])
+
   const start = (): void => setIsRunning(true)
   const pause = (): void => setIsRunning(false)
   const reset = (): void => {
@@ -346,6 +364,7 @@ function App(): React.JSX.Element {
     setHotkeyError('')
     setRemainingSeconds(draftDurations[mode] * 60)
     setIsRunning(false)
+    setSettingsOpen(false)
   }
 
   useEffect(() => {
@@ -395,22 +414,13 @@ function App(): React.JSX.Element {
             </span>
           </CardTitle>
           <div
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground"
-            aria-live="polite"
+            className="shrink-0 text-muted-foreground select-none"
+            role="status"
+            aria-label={`Режим ${MODE_LABEL[mode]}, цикл ${completedWorkSessions % LONG_BREAK_EVERY} из ${LONG_BREAK_EVERY}`}
           >
-            <span className="whitespace-nowrap">
-              Режим:{' '}
-              <span className="font-medium text-foreground">{MODE_LABEL[mode]}</span>
-            </span>
-            <span className="text-border" aria-hidden>
-              ·
-            </span>
-            <span className="whitespace-nowrap">
-              Цикл:{' '}
-              <span className="font-medium text-foreground tabular-nums">
-                {completedWorkSessions % LONG_BREAK_EVERY}/{LONG_BREAK_EVERY}
-              </span>
-            </span>
+            <pre className="m-0 font-mono text-[10px] leading-[1.15] tracking-normal sm:text-xs">
+              {statusAsciiBox}
+            </pre>
           </div>
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col gap-5">
@@ -454,8 +464,8 @@ function App(): React.JSX.Element {
             </Button>
           </div>
         </CardContent>
-        <CardFooter className="mt-auto shrink-0 justify-between gap-2">
-          <Dialog>
+        <CardFooter className="mt-auto shrink-0 flex flex-wrap items-center gap-2">
+          <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
             <DialogTrigger asChild>
               <Button variant="ghost">Настроить</Button>
             </DialogTrigger>
@@ -575,7 +585,7 @@ function App(): React.JSX.Element {
                 </div>
                 <div className="rounded-md border p-3">
                   <p className="mb-2 text-sm text-muted-foreground">Тема</p>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <Button
                       type="button"
                       size="sm"
@@ -600,6 +610,14 @@ function App(): React.JSX.Element {
                     >
                       Gruvbox
                     </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={theme === 'marathon' ? 'default' : 'outline'}
+                      onClick={() => setTheme('marathon')}
+                    >
+                      Marathon
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -608,14 +626,25 @@ function App(): React.JSX.Element {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-          <Button
-            variant="link"
-            onClick={() =>
-              void window.api.notify('Pomodoro', `Тест уведомления: ${MODE_LABEL[mode]} mode`)
-            }
-          >
-            Test notification
-          </Button>
+          <Dialog open={statisticsOpen} onOpenChange={setStatisticsOpen}>
+            <DialogTrigger asChild>
+              <Button variant="ghost">Статистика</Button>
+            </DialogTrigger>
+            <DialogContent className="grid h-screen w-screen max-h-none max-w-none grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-none p-4 sm:max-w-none">
+              <DialogHeader>
+                <DialogTitle>Статистика</DialogTitle>
+                <DialogDescription>
+                  Завершённые интервалы по таймеру, сгруппированные по дням.
+                </DialogDescription>
+              </DialogHeader>
+              <StatisticsDialogBody open={statisticsOpen} />
+              <DialogFooter className="shrink-0 pt-2">
+                <Button type="button" variant="outline" onClick={() => setStatisticsOpen(false)}>
+                  Закрыть
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </CardFooter>
       </Card>
     </main>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -61,6 +61,7 @@ type PersistedState = {
   hotkeys: Hotkeys
   hotkeyModifier: HotkeyModifier
   theme: Theme
+  dailyGoal: number | null
 }
 
 type InitialState = {
@@ -73,6 +74,7 @@ type InitialState = {
   hotkeys: Hotkeys
   hotkeyModifier: HotkeyModifier
   theme: Theme
+  dailyGoal: number | null
 }
 
 function isValidDuration(value: unknown): value is number {
@@ -94,6 +96,10 @@ function isValidTheme(value: unknown): value is Theme {
     value === 'gruvbox' ||
     value === 'marathon'
   )
+}
+
+function isValidDailyGoal(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 24
 }
 
 function normalizeHotkeyInput(value: string): string {
@@ -122,6 +128,7 @@ function parsePersistedState(raw: string | null): PersistedState | null {
     const hotkeys = parsed.hotkeys
     const hotkeyModifier = parsed.hotkeyModifier
     const theme = parsed.theme
+    const dailyGoal = parsed.dailyGoal
 
     if (mode !== 'work' && mode !== 'shortBreak' && mode !== 'longBreak') return null
     if (typeof completedWorkSessions !== 'number' || completedWorkSessions < 0) return null
@@ -137,6 +144,7 @@ function parsePersistedState(raw: string | null): PersistedState | null {
     if (!isValidDuration(durations.work)) return null
     if (!isValidDuration(durations.shortBreak)) return null
     if (!isValidDuration(durations.longBreak)) return null
+    if (dailyGoal !== undefined && dailyGoal !== null && !isValidDailyGoal(dailyGoal)) return null
 
     return {
       mode,
@@ -151,6 +159,7 @@ function parsePersistedState(raw: string | null): PersistedState | null {
       },
       hotkeyModifier,
       theme: theme ?? DEFAULT_THEME,
+      dailyGoal: dailyGoal ?? null,
       durations: {
         work: durations.work,
         shortBreak: durations.shortBreak,
@@ -168,6 +177,7 @@ function getInitialState(): InitialState {
   const hotkeys = persisted?.hotkeys ?? DEFAULT_HOTKEYS
   const hotkeyModifier = persisted?.hotkeyModifier ?? DEFAULT_HOTKEY_MODIFIER
   const theme = persisted?.theme ?? DEFAULT_THEME
+  const dailyGoal = persisted?.dailyGoal ?? null
   const mode = persisted?.mode ?? 'work'
 
   if (!persisted) {
@@ -180,7 +190,8 @@ function getInitialState(): InitialState {
       isRunning: false,
       hotkeys,
       hotkeyModifier,
-      theme
+      theme,
+      dailyGoal
     }
   }
 
@@ -194,7 +205,8 @@ function getInitialState(): InitialState {
       isRunning: false,
       hotkeys,
       hotkeyModifier,
-      theme
+      theme,
+      dailyGoal
     }
   }
 
@@ -210,7 +222,8 @@ function getInitialState(): InitialState {
     isRunning: remainingSeconds > 0,
     hotkeys,
     hotkeyModifier,
-    theme
+    theme,
+    dailyGoal
   }
 }
 
@@ -232,9 +245,14 @@ function App(): React.JSX.Element {
     initialState.hotkeyModifier
   )
   const [theme, setTheme] = useState<Theme>(initialState.theme)
+  const [dailyGoal, setDailyGoal] = useState<number | null>(initialState.dailyGoal)
+  const [draftDailyGoal, setDraftDailyGoal] = useState<string>(
+    initialState.dailyGoal ? String(initialState.dailyGoal) : ''
+  )
   const [hotkeyError, setHotkeyError] = useState<string>('')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [statisticsOpen, setStatisticsOpen] = useState(false)
+  const sessionEndHandledRef = useRef(false)
 
   const handleSessionEnd = useCallback((): void => {
     void window.api.recordCompletedSession(mode)
@@ -264,18 +282,26 @@ function App(): React.JSX.Element {
 
     const timer = window.setInterval(() => {
       setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(timer)
-          setIsRunning(false)
-          handleSessionEnd()
-          return 0
-        }
-        return prev - 1
+        const nextValue = prev - 1
+        return nextValue > 0 ? nextValue : 0
       })
     }, 1000)
 
     return () => window.clearInterval(timer)
-  }, [isRunning, handleSessionEnd])
+  }, [isRunning])
+
+  useEffect(() => {
+    if (remainingSeconds > 0) {
+      sessionEndHandledRef.current = false
+      return
+    }
+    if (!isRunning) return
+    if (sessionEndHandledRef.current) return
+
+    sessionEndHandledRef.current = true
+    setIsRunning(false)
+    handleSessionEnd()
+  }, [handleSessionEnd, isRunning, remainingSeconds])
 
   useEffect(() => {
     const handleHotkeys = (event: KeyboardEvent): void => {
@@ -352,6 +378,20 @@ function App(): React.JSX.Element {
     const safeValue = Number.isFinite(parsed) && parsed > 0 ? parsed : 1
     setDraftDurations((prev) => ({ ...prev, [key]: safeValue }))
   }
+  const updateDraftDailyGoal = (value: string): void => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      setDraftDailyGoal('')
+      return
+    }
+    const parsed = Number.parseInt(trimmed, 10)
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setDraftDailyGoal('')
+      return
+    }
+    const clamped = Math.min(parsed, 24)
+    setDraftDailyGoal(String(clamped))
+  }
   const applyDuration = (): void => {
     if (draftHotkeys.start === draftHotkeys.pause) {
       setHotkeyError('Hotkeys for start and pause must be different.')
@@ -361,11 +401,35 @@ function App(): React.JSX.Element {
     setDurations(draftDurations)
     setHotkeys(draftHotkeys)
     setHotkeyModifier(draftHotkeyModifier)
+    setDailyGoal(draftDailyGoal ? Number.parseInt(draftDailyGoal, 10) : null)
     setHotkeyError('')
     setRemainingSeconds(draftDurations[mode] * 60)
     setIsRunning(false)
     setSettingsOpen(false)
   }
+
+  const decorativeGridButton = (
+    <button
+      type="button"
+      className="h-12 w-12 shrink-0 bg-transparent p-0"
+      aria-label="Декоративная кнопка с шахматным узором"
+    >
+      <span className="grid h-full w-full grid-cols-5 grid-rows-5 gap-px p-1">
+        {Array.from({ length: 25 }, (_, index) => {
+          const row = Math.floor(index / 5)
+          const col = index % 5
+          const isAccent = (row + col) % 2 === 0
+          return (
+            <span
+              key={`${row}-${col}`}
+              className={isAccent ? 'block h-full w-full bg-accent' : 'block h-full w-full bg-transparent'}
+              aria-hidden
+            />
+          )
+        })}
+      </span>
+    </button>
+  )
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -382,7 +446,8 @@ function App(): React.JSX.Element {
       updatedAt: Date.now(),
       hotkeys,
       hotkeyModifier,
-      theme
+      theme,
+      dailyGoal
     }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
   }, [
@@ -394,7 +459,8 @@ function App(): React.JSX.Element {
     isRunning,
     mode,
     remainingSeconds,
-    theme
+    theme,
+    dailyGoal
   ])
 
   return (
@@ -584,6 +650,32 @@ function App(): React.JSX.Element {
                   ) : null}
                 </div>
                 <div className="rounded-md border p-3">
+                  <p className="mb-2 text-sm text-muted-foreground">Цель на день (помидоров)</p>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={24}
+                      step={1}
+                      value={draftDailyGoal}
+                      onChange={(event) => updateDraftDailyGoal(event.target.value)}
+                      placeholder="Например, 8"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setDraftDailyGoal('')
+                      }}
+                    >
+                      Без цели
+                    </Button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Если цель не указана, трекер в статистике скрыт.
+                  </p>
+                </div>
+                <div className="rounded-md border p-3">
                   <p className="mb-2 text-sm text-muted-foreground">Тема</p>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <Button
@@ -627,9 +719,12 @@ function App(): React.JSX.Element {
             </DialogContent>
           </Dialog>
           <Dialog open={statisticsOpen} onOpenChange={setStatisticsOpen}>
-            <DialogTrigger asChild>
-              <Button variant="ghost">Статистика</Button>
-            </DialogTrigger>
+            <div className="flex items-center gap-2">
+              {decorativeGridButton}
+              <DialogTrigger asChild>
+                <Button variant="ghost">Статистика</Button>
+              </DialogTrigger>
+            </div>
             <DialogContent className="grid h-screen w-screen max-h-none max-w-none grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-none p-4 sm:max-w-none">
               <DialogHeader>
                 <DialogTitle>Статистика</DialogTitle>
@@ -637,7 +732,7 @@ function App(): React.JSX.Element {
                   Завершённые интервалы по таймеру, сгруппированные по дням.
                 </DialogDescription>
               </DialogHeader>
-              <StatisticsDialogBody open={statisticsOpen} />
+              <StatisticsDialogBody open={statisticsOpen} dailyGoal={dailyGoal} />
               <DialogFooter className="shrink-0 pt-2">
                 <Button type="button" variant="outline" onClick={() => setStatisticsOpen(false)}>
                   Закрыть

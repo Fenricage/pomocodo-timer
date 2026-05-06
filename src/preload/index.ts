@@ -15,7 +15,8 @@ const api = {
       shortBreak: number
       longBreak: number
     }>
-  }> => ipcRenderer.invoke('stats:get')
+  }> => ipcRenderer.invoke('stats:get'),
+  resetStatistics: (): Promise<boolean> => ipcRenderer.invoke('stats:reset')
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

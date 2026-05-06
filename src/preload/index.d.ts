@@ -16,6 +16,7 @@ interface AppAPI {
   notify: (title: string, body: string) => Promise<void>
   recordCompletedSession: (mode: 'work' | 'shortBreak' | 'longBreak') => Promise<boolean>
   getStatistics: () => Promise<StatsSummary>
+  resetStatistics: () => Promise<boolean>
 }
 
 declare global {

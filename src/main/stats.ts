@@ -51,6 +51,10 @@ function saveStats(data: StatsFile): void {
   writeFileSync(statsFilePath(), JSON.stringify(data), 'utf-8')
 }
 
+export function resetStats(): void {
+  saveStats({ version: STATS_VERSION, byDay: {} })
+}
+
 function todayKey(d = new Date()): string {
   return d.toISOString().slice(0, 10)
 }

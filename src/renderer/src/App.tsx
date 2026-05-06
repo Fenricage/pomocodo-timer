@@ -357,10 +357,11 @@ function App(): React.JSX.Element {
   const statusAsciiBox = useMemo(() => {
     const cycle = `${completedWorkSessions % LONG_BREAK_EVERY}/${LONG_BREAK_EVERY}`
     const inner = `Режим: ${MODE_LABEL[mode]} · Цикл: ${cycle}`
-    const rule = `+${'-'.repeat(inner.length + 2)}+`
-    const row = `| ${inner} |`
-    return `${rule}\n${row}\n${rule}`
+    const horizontal = '-'.repeat(inner.length + 2)
+    return { inner, horizontal }
   }, [mode, completedWorkSessions])
+  const statusBorderStyle = isRunning ? { color: 'var(--primary)', opacity: 1 } : undefined
+  const statusBorderClass = isRunning ? '' : 'text-muted-foreground'
 
   const start = (): void => setIsRunning(true)
   const pause = (): void => setIsRunning(false)
@@ -465,7 +466,13 @@ function App(): React.JSX.Element {
 
   return (
     <main className="flex h-screen min-h-0 items-stretch justify-center bg-background p-4">
-      <Card className="h-full min-h-0 w-full">
+      <Card
+        className={`h-full min-h-0 w-full [&>[data-corner-plus]]:transition-transform [&>[data-corner-plus]]:duration-1000 ${
+          isRunning
+            ? '[&>[data-corner-plus]]:text-primary [&>[data-corner-plus]]:opacity-100 [&>[data-corner-plus]]:rotate-[135deg]'
+            : '[&>[data-corner-plus]]:rotate-0'
+        }`}
+      >
         <CardHeader className="shrink-0 flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <CardTitle
             aria-label="Pomodoro Timer"
@@ -485,7 +492,33 @@ function App(): React.JSX.Element {
             aria-label={`Режим ${MODE_LABEL[mode]}, цикл ${completedWorkSessions % LONG_BREAK_EVERY} из ${LONG_BREAK_EVERY}`}
           >
             <pre className="m-0 font-mono text-[10px] leading-[1.15] tracking-normal sm:text-xs">
-              {statusAsciiBox}
+              <span className={statusBorderClass} style={statusBorderStyle}>
+                +
+              </span>
+              <span className={statusBorderClass} style={statusBorderStyle}>
+                {statusAsciiBox.horizontal}
+              </span>
+              <span className={statusBorderClass} style={statusBorderStyle}>
+                +
+              </span>
+              {'\n'}
+              <span className={statusBorderClass} style={statusBorderStyle}>
+                |
+              </span>{' '}
+              <span className="text-muted-foreground">{statusAsciiBox.inner}</span>{' '}
+              <span className={statusBorderClass} style={statusBorderStyle}>
+                |
+              </span>
+              {'\n'}
+              <span className={statusBorderClass} style={statusBorderStyle}>
+                +
+              </span>
+              <span className={statusBorderClass} style={statusBorderStyle}>
+                {statusAsciiBox.horizontal}
+              </span>
+              <span className={statusBorderClass} style={statusBorderStyle}>
+                +
+              </span>
             </pre>
           </div>
         </CardHeader>

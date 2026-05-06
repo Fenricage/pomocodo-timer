@@ -12,10 +12,27 @@ function Card({ className, children, ...props }: React.ComponentProps<'div'>): R
       )}
       {...props}
     >
-      <span className="pointer-events-none absolute -top-3 -left-1 text-muted-foreground">+</span>
-      <span className="pointer-events-none absolute -top-3 -right-1 text-muted-foreground">+</span>
-      <span className="pointer-events-none absolute -bottom-3 -left-1 text-muted-foreground">+</span>
-      <span className="pointer-events-none absolute -right-1 -bottom-3 text-muted-foreground">+</span>
+      <span data-corner-plus className="pointer-events-none absolute -top-3 -left-1 text-muted-foreground">
+        +
+      </span>
+      <span
+        data-corner-plus
+        className="pointer-events-none absolute -top-3 -right-1 text-muted-foreground"
+      >
+        +
+      </span>
+      <span
+        data-corner-plus
+        className="pointer-events-none absolute -bottom-3 -left-1 text-muted-foreground"
+      >
+        +
+      </span>
+      <span
+        data-corner-plus
+        className="pointer-events-none absolute -right-1 -bottom-3 text-muted-foreground"
+      >
+        +
+      </span>
       {children}
     </div>
   )

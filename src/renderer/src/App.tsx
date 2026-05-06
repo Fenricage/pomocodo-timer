@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle
-} from '@/components/ui/card'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -104,12 +97,6 @@ function normalizeHotkeyInput(value: string): string {
 
 function hotkeyLabel(code: string): string {
   return code.replace('Key', '')
-}
-
-function modifierLabel(modifier: HotkeyModifier): string {
-  if (modifier === 'ctrl') return 'Ctrl'
-  if (modifier === 'ctrlShift') return 'Ctrl+Shift'
-  return 'Alt'
 }
 
 function parsePersistedState(raw: string | null): PersistedState | null {
@@ -394,10 +381,10 @@ function App(): React.JSX.Element {
   return (
     <main className="flex h-screen min-h-0 items-stretch justify-center bg-background p-4">
       <Card className="h-full min-h-0 w-full">
-        <CardHeader className="shrink-0">
+        <CardHeader className="shrink-0 flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <CardTitle
             aria-label="Pomodoro Timer"
-            className="text-xs font-normal text-muted-foreground"
+            className="min-w-0 text-xs font-normal text-muted-foreground"
           >
             <span aria-hidden className="select-none">
               {'/* '}
@@ -407,14 +394,24 @@ function App(): React.JSX.Element {
               {' */'}
             </span>
           </CardTitle>
-          <CardDescription>
-            Режим: <span className="font-medium text-foreground">{MODE_LABEL[mode]}</span> · Цикл:{' '}
-            {completedWorkSessions % LONG_BREAK_EVERY}/{LONG_BREAK_EVERY}
-          </CardDescription>
-          <p className="text-xs text-muted-foreground">
-            Hotkeys: {modifierLabel(hotkeyModifier)}+{hotkeyLabel(hotkeys.start)} start,{' '}
-            {modifierLabel(hotkeyModifier)}+{hotkeyLabel(hotkeys.pause)} pause
-          </p>
+          <div
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground"
+            aria-live="polite"
+          >
+            <span className="whitespace-nowrap">
+              Режим:{' '}
+              <span className="font-medium text-foreground">{MODE_LABEL[mode]}</span>
+            </span>
+            <span className="text-border" aria-hidden>
+              ·
+            </span>
+            <span className="whitespace-nowrap">
+              Цикл:{' '}
+              <span className="font-medium text-foreground tabular-nums">
+                {completedWorkSessions % LONG_BREAK_EVERY}/{LONG_BREAK_EVERY}
+              </span>
+            </span>
+          </div>
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col gap-5">
           <div className="grid shrink-0 grid-cols-3 gap-2">

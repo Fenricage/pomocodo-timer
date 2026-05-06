@@ -31,6 +31,16 @@
   --scrollbar-thumb-hover: #94a3b8;
 }
 
+::selection {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+::-moz-selection {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
 :root[data-theme='dark'] {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);

@@ -7,11 +7,11 @@ function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: 600,
-    height: 600,
+    height: 400,
     minWidth: 600,
-    minHeight: 600,
+    minHeight: 400,
     maxWidth: 600,
-    maxHeight: 600,
+    maxHeight: 400,
     resizable: false,
     show: false,
     autoHideMenuBar: true,

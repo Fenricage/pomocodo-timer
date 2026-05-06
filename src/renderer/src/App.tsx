@@ -319,7 +319,7 @@ function App(): React.JSX.Element {
   }, [durations, mode, remainingSeconds])
 
   const asciiProgressBar = useMemo(() => {
-    const barWidth = 24
+    const barWidth = 48
     const filled = Math.round((progressPercent / 100) * barWidth)
     const empty = barWidth - filled
     return `[${'#'.repeat(filled)}${'.'.repeat(empty)}] ${Math.round(progressPercent)}%`
@@ -392,10 +392,21 @@ function App(): React.JSX.Element {
   ])
 
   return (
-    <main className="flex h-screen items-center justify-center bg-background p-4">
-      <Card className="h-full w-full">
-        <CardHeader>
-          <CardTitle>Pomodoro Timer</CardTitle>
+    <main className="flex h-screen min-h-0 items-stretch justify-center bg-background p-4">
+      <Card className="h-full min-h-0 w-full">
+        <CardHeader className="shrink-0">
+          <CardTitle
+            aria-label="Pomodoro Timer"
+            className="text-xs font-normal text-muted-foreground"
+          >
+            <span aria-hidden className="select-none">
+              {'/* '}
+            </span>
+            Pomodoro Timer
+            <span aria-hidden className="select-none">
+              {' */'}
+            </span>
+          </CardTitle>
           <CardDescription>
             Режим: <span className="font-medium text-foreground">{MODE_LABEL[mode]}</span> · Цикл:{' '}
             {completedWorkSessions % LONG_BREAK_EVERY}/{LONG_BREAK_EVERY}
@@ -405,8 +416,8 @@ function App(): React.JSX.Element {
             {modifierLabel(hotkeyModifier)}+{hotkeyLabel(hotkeys.pause)} pause
           </p>
         </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid grid-cols-3 gap-2">
+        <CardContent className="flex min-h-0 flex-1 flex-col gap-5">
+          <div className="grid shrink-0 grid-cols-3 gap-2">
             <Button
               variant={mode === 'work' ? 'default' : 'outline'}
               onClick={() => switchMode('work')}
@@ -426,11 +437,15 @@ function App(): React.JSX.Element {
               Long
             </Button>
           </div>
-          <div className="text-center text-6xl font-bold tracking-tight">{displayTime}</div>
-          <div className="rounded-md border bg-muted/30 px-3 py-2 text-center text-sm">
-            {asciiProgressBar}
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4">
+            <div className="font-timer text-center text-7xl leading-none font-normal tracking-wide">
+              {displayTime}
+            </div>
+            <div className="w-full text-center text-sm tracking-tight">
+              {asciiProgressBar}
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid shrink-0 grid-cols-3 gap-2">
             <Button onClick={start} disabled={isRunning || remainingSeconds === 0}>
               Start
             </Button>
@@ -442,7 +457,7 @@ function App(): React.JSX.Element {
             </Button>
           </div>
         </CardContent>
-        <CardFooter className="justify-between gap-2">
+        <CardFooter className="mt-auto shrink-0 justify-between gap-2">
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="ghost">Настроить</Button>
@@ -455,38 +470,40 @@ function App(): React.JSX.Element {
                 </DialogDescription>
               </DialogHeader>
               <div className="min-h-0 space-y-3 overflow-y-auto pr-1">
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Work</p>
-                  <Input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={String(draftDurations.work)}
-                    onChange={(event) => updateDraftDuration('work', event.target.value)}
-                    placeholder="25"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Short break</p>
-                  <Input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={String(draftDurations.shortBreak)}
-                    onChange={(event) => updateDraftDuration('shortBreak', event.target.value)}
-                    placeholder="5"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Long break</p>
-                  <Input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={String(draftDurations.longBreak)}
-                    onChange={(event) => updateDraftDuration('longBreak', event.target.value)}
-                    placeholder="15"
-                  />
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">Work</p>
+                    <Input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={String(draftDurations.work)}
+                      onChange={(event) => updateDraftDuration('work', event.target.value)}
+                      placeholder="25"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">Short break</p>
+                    <Input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={String(draftDurations.shortBreak)}
+                      onChange={(event) => updateDraftDuration('shortBreak', event.target.value)}
+                      placeholder="5"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">Long break</p>
+                    <Input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={String(draftDurations.longBreak)}
+                      onChange={(event) => updateDraftDuration('longBreak', event.target.value)}
+                      placeholder="15"
+                    />
+                  </div>
                 </div>
                 <div className="flex items-center justify-between rounded-md border p-3">
                   <p className="text-sm text-muted-foreground">Автозапуск следующего интервала</p>

@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/700.css";
+@import "@fontsource/vt323/400.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -101,6 +102,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --font-timer: "VT323", ui-monospace, monospace;
 }
 
 @layer base {

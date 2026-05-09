@@ -55,8 +55,6 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
   ipcMain.handle('notify', (_, title: string, body: string) => {
     if (!Notification.isSupported()) return
     new Notification({ title, body }).show()

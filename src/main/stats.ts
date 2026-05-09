@@ -30,6 +30,32 @@ function emptyDay(): DayStats {
   return { work: 0, shortBreak: 0, longBreak: 0 }
 }
 
+function nonNegativeInt(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 0
+  return Math.floor(value)
+}
+
+function coerceDayStats(value: unknown): DayStats {
+  if (!value || typeof value !== 'object') return emptyDay()
+  const v = value as Record<string, unknown>
+  return {
+    work: nonNegativeInt(v.work),
+    shortBreak: nonNegativeInt(v.shortBreak),
+    longBreak: nonNegativeInt(v.longBreak)
+  }
+}
+
+const ISO_DATE_KEY = /^\d{4}-\d{2}-\d{2}$/
+
+function normalizeByDay(raw: Record<string, unknown>): Record<string, DayStats> {
+  const out: Record<string, DayStats> = {}
+  for (const [key, val] of Object.entries(raw)) {
+    if (!ISO_DATE_KEY.test(key)) continue
+    out[key] = coerceDayStats(val)
+  }
+  return out
+}
+
 export function loadStats(): StatsFile {
   const path = statsFilePath()
   if (!existsSync(path)) {
@@ -41,7 +67,7 @@ export function loadStats(): StatsFile {
     if (data?.version !== STATS_VERSION || typeof data.byDay !== 'object' || data.byDay === null) {
       return { version: STATS_VERSION, byDay: {} }
     }
-    return { version: STATS_VERSION, byDay: data.byDay }
+    return { version: STATS_VERSION, byDay: normalizeByDay(data.byDay as Record<string, unknown>) }
   } catch {
     return { version: STATS_VERSION, byDay: {} }
   }
@@ -55,8 +81,12 @@ export function resetStats(): void {
   saveStats({ version: STATS_VERSION, byDay: {} })
 }
 
+/** Локальная календарная дата (как в UI статистики), не UTC из ISO. */
 function todayKey(d = new Date()): string {
-  return d.toISOString().slice(0, 10)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
 }
 
 export function recordCompletedSession(mode: SessionMode): void {

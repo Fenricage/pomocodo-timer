@@ -93,6 +93,12 @@ export function usePomodoroApp(): UsePomodoroAppResult {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [statisticsOpen, setStatisticsOpen] = useState(false)
   const sessionEndHandledRef = useRef(false)
+  const remainingSecondsRef = useRef(remainingSeconds)
+  const prevSettingsOpenRef = useRef(false)
+
+  useEffect(() => {
+    remainingSecondsRef.current = remainingSeconds
+  }, [remainingSeconds])
 
   const handleSessionEnd = useCallback((): void => {
     void window.api.recordCompletedSession(mode)
@@ -120,13 +126,14 @@ export function usePomodoroApp(): UsePomodoroAppResult {
   useEffect(() => {
     if (!isRunning) return
 
-    const timer = window.setInterval(() => {
-      setRemainingSeconds((prev) => {
-        const nextValue = prev - 1
-        return nextValue > 0 ? nextValue : 0
-      })
-    }, 1000)
+    const deadlineMs = Date.now() + remainingSecondsRef.current * 1000
+    const tick = (): void => {
+      const next = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000))
+      setRemainingSeconds(next)
+    }
 
+    tick()
+    const timer = window.setInterval(tick, 1000)
     return () => window.clearInterval(timer)
   }, [isRunning])
 
@@ -250,6 +257,28 @@ export function usePomodoroApp(): UsePomodoroAppResult {
     setIsRunning(false)
     setSettingsOpen(false)
   }
+
+  useEffect(() => {
+    const wasOpen = prevSettingsOpenRef.current
+    prevSettingsOpenRef.current = settingsOpen
+    if (!settingsOpen || wasOpen) return
+
+    setDraftDurations(durations)
+    setDraftHotkeys(hotkeys)
+    setDraftHotkeyModifier(hotkeyModifier)
+    setDraftDailyGoal(dailyGoal !== null ? String(dailyGoal) : '')
+    setDraftTodoTickerEnabled(todoTickerEnabled)
+    setDraftTodoTickerAffirmation(todoTickerAffirmation)
+    setHotkeyError('')
+  }, [
+    settingsOpen,
+    durations,
+    hotkeys,
+    hotkeyModifier,
+    dailyGoal,
+    todoTickerEnabled,
+    todoTickerAffirmation
+  ])
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)

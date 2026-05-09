@@ -123,6 +123,8 @@ export function usePomodoroApp(): UsePomodoroAppResult {
     void window.api.notify('Pomodoro', 'Break complete. Back to work.')
   }, [autoStartNext, completedWorkSessions, durations, mode])
 
+  // Зависит от mode: при auto-start после work → break isRunning часто остаётся true,
+  // иначе интервал не пересоздаётся и старый deadline в прошлом снова обнуляет счётчик.
   useEffect(() => {
     if (!isRunning) return
 
@@ -135,7 +137,7 @@ export function usePomodoroApp(): UsePomodoroAppResult {
     tick()
     const timer = window.setInterval(tick, 1000)
     return () => window.clearInterval(timer)
-  }, [isRunning])
+  }, [isRunning, mode])
 
   useEffect(() => {
     if (remainingSeconds > 0) {

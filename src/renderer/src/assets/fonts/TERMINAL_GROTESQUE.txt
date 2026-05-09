@@ -1,0 +1,6 @@
+Terminal Grotesque (bundled as terminal-grotesque.woff2)
+
+Copyright (c) Raphaël Bastide, with contributions by Jérémy Landes.
+Distributed by Velvetyne under the SIL Open Font License, Version 1.1.
+Full license text: https://scripts.sil.org/OFL
+Specimen and source: https://velvetyne.fr/fonts/terminal-grotesque/

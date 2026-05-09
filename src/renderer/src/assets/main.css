@@ -2,7 +2,15 @@
 @import "tw-animate-css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/700.css";
-@import "@fontsource/vt323/400.css";
+
+/* Terminal Grotesque — Velvetyne, SIL OFL 1.1 (see assets/fonts/TERMINAL_GROTESQUE.txt) */
+@font-face {
+  font-family: "Terminal Grotesque";
+  src: url("./fonts/terminal-grotesque.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
 
 @custom-variant dark (&:is(.dark *));
 
@@ -136,7 +144,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-timer: "VT323", ui-monospace, monospace;
+  --font-timer: "Terminal Grotesque", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {

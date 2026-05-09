@@ -27,7 +27,10 @@ type StatisticsDialogBodyProps = {
   dailyGoal: number | null
 }
 
-export function StatisticsDialogBody({ open, dailyGoal }: StatisticsDialogBodyProps): React.JSX.Element {
+export function StatisticsDialogBody({
+  open,
+  dailyGoal
+}: StatisticsDialogBodyProps): React.JSX.Element {
   const [data, setData] = useState<StatsSummary | null>(null)
   const [error, setError] = useState<string>('')
   const [resetConfirmVisible, setResetConfirmVisible] = useState(false)
@@ -57,6 +60,7 @@ export function StatisticsDialogBody({ open, dailyGoal }: StatisticsDialogBodyPr
 
   useEffect(() => {
     if (!open) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- загрузка при открытии диалога (async IPC)
     void load()
   }, [open, load])
 
@@ -172,7 +176,6 @@ export function StatisticsDialogBody({ open, dailyGoal }: StatisticsDialogBodyPr
                     [
                     {todayGoalState.slots.map((filled, index) => (
                       <span
-                        // eslint-disable-next-line react/no-array-index-key
                         key={index}
                         className={
                           filled

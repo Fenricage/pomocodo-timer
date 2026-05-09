@@ -28,6 +28,10 @@ type Hotkeys = {
 
 type HotkeyModifier = 'alt' | 'ctrl' | 'ctrlShift'
 type Theme = 'light' | 'dark' | 'gruvbox' | 'marathon'
+type TodoTicker = {
+  enabled: boolean
+  affirmation: string
+}
 
 const MODE_LABEL: Record<Mode, string> = {
   work: 'Work',
@@ -46,6 +50,11 @@ const DEFAULT_HOTKEYS: Hotkeys = {
 }
 const DEFAULT_HOTKEY_MODIFIER: HotkeyModifier = 'alt'
 const DEFAULT_THEME: Theme = 'light'
+const MAX_TODO_ITEMS = 5
+const DEFAULT_TODO_TICKER: TodoTicker = {
+  enabled: false,
+  affirmation: ''
+}
 
 const LONG_BREAK_EVERY = 4
 const STORAGE_KEY = 'pomodoro-settings-v1'
@@ -62,6 +71,7 @@ type PersistedState = {
   hotkeyModifier: HotkeyModifier
   theme: Theme
   dailyGoal: number | null
+  todoTicker: TodoTicker
 }
 
 type InitialState = {
@@ -75,6 +85,7 @@ type InitialState = {
   hotkeyModifier: HotkeyModifier
   theme: Theme
   dailyGoal: number | null
+  todoTicker: TodoTicker
 }
 
 function isValidDuration(value: unknown): value is number {
@@ -100,6 +111,17 @@ function isValidTheme(value: unknown): value is Theme {
 
 function isValidDailyGoal(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 24
+}
+
+function isValidTodoTicker(value: unknown): value is TodoTicker {
+  if (!value || typeof value !== 'object') return false
+  const candidate = value as Partial<TodoTicker> & { items?: unknown }
+  if (typeof candidate.enabled !== 'boolean') return false
+  if (typeof candidate.affirmation === 'string') return true
+  if (Array.isArray(candidate.items) && candidate.items.length <= MAX_TODO_ITEMS) {
+    return candidate.items.every((item) => typeof item === 'string')
+  }
+  return false
 }
 
 function normalizeHotkeyInput(value: string): string {
@@ -129,6 +151,7 @@ function parsePersistedState(raw: string | null): PersistedState | null {
     const hotkeyModifier = parsed.hotkeyModifier
     const theme = parsed.theme
     const dailyGoal = parsed.dailyGoal
+    const rawTodoTicker = parsed.todoTicker
 
     if (mode !== 'work' && mode !== 'shortBreak' && mode !== 'longBreak') return null
     if (typeof completedWorkSessions !== 'number' || completedWorkSessions < 0) return null
@@ -145,6 +168,24 @@ function parsePersistedState(raw: string | null): PersistedState | null {
     if (!isValidDuration(durations.shortBreak)) return null
     if (!isValidDuration(durations.longBreak)) return null
     if (dailyGoal !== undefined && dailyGoal !== null && !isValidDailyGoal(dailyGoal)) return null
+    if (rawTodoTicker !== undefined && !isValidTodoTicker(rawTodoTicker)) return null
+
+    let todoTicker: TodoTicker = DEFAULT_TODO_TICKER
+    if (rawTodoTicker && isValidTodoTicker(rawTodoTicker)) {
+      const anyTicker = rawTodoTicker as { enabled: boolean; affirmation?: string; items?: string[] }
+      if (typeof anyTicker.affirmation === 'string') {
+        todoTicker = {
+          enabled: anyTicker.enabled,
+          affirmation: anyTicker.affirmation
+        }
+      } else if (Array.isArray(anyTicker.items)) {
+        const legacyItems = anyTicker.items ?? []
+        todoTicker = {
+          enabled: anyTicker.enabled,
+          affirmation: legacyItems.join('   •   ')
+        }
+      }
+    }
 
     return {
       mode,
@@ -160,6 +201,7 @@ function parsePersistedState(raw: string | null): PersistedState | null {
       hotkeyModifier,
       theme: theme ?? DEFAULT_THEME,
       dailyGoal: dailyGoal ?? null,
+      todoTicker,
       durations: {
         work: durations.work,
         shortBreak: durations.shortBreak,
@@ -178,6 +220,7 @@ function getInitialState(): InitialState {
   const hotkeyModifier = persisted?.hotkeyModifier ?? DEFAULT_HOTKEY_MODIFIER
   const theme = persisted?.theme ?? DEFAULT_THEME
   const dailyGoal = persisted?.dailyGoal ?? null
+  const todoTicker = persisted?.todoTicker ?? DEFAULT_TODO_TICKER
   const mode = persisted?.mode ?? 'work'
 
   if (!persisted) {
@@ -191,7 +234,8 @@ function getInitialState(): InitialState {
       hotkeys,
       hotkeyModifier,
       theme,
-      dailyGoal
+      dailyGoal,
+      todoTicker
     }
   }
 
@@ -206,7 +250,8 @@ function getInitialState(): InitialState {
       hotkeys,
       hotkeyModifier,
       theme,
-      dailyGoal
+      dailyGoal,
+      todoTicker
     }
   }
 
@@ -223,7 +268,8 @@ function getInitialState(): InitialState {
     hotkeys,
     hotkeyModifier,
     theme,
-    dailyGoal
+    dailyGoal,
+    todoTicker
   }
 }
 
@@ -246,6 +292,16 @@ function App(): React.JSX.Element {
   )
   const [theme, setTheme] = useState<Theme>(initialState.theme)
   const [dailyGoal, setDailyGoal] = useState<number | null>(initialState.dailyGoal)
+  const [todoTickerEnabled, setTodoTickerEnabled] = useState<boolean>(initialState.todoTicker.enabled)
+  const [todoTickerAffirmation, setTodoTickerAffirmation] = useState<string>(
+    initialState.todoTicker.affirmation
+  )
+  const [draftTodoTickerEnabled, setDraftTodoTickerEnabled] = useState<boolean>(
+    initialState.todoTicker.enabled
+  )
+  const [draftTodoTickerAffirmation, setDraftTodoTickerAffirmation] = useState<string>(
+    initialState.todoTicker.affirmation
+  )
   const [draftDailyGoal, setDraftDailyGoal] = useState<string>(
     initialState.dailyGoal ? String(initialState.dailyGoal) : ''
   )
@@ -362,6 +418,12 @@ function App(): React.JSX.Element {
   }, [mode, completedWorkSessions])
   const statusBorderStyle = isRunning ? { color: 'var(--primary)', opacity: 1 } : undefined
   const statusBorderClass = isRunning ? '' : 'text-muted-foreground'
+  const shouldShowTodoTicker =
+    todoTickerEnabled && todoTickerAffirmation.trim().length > 0 && mode === 'work' && isRunning
+  const todoTickerText = useMemo(
+    () => todoTickerAffirmation.trim(),
+    [todoTickerAffirmation]
+  )
 
   const start = (): void => setIsRunning(true)
   const pause = (): void => setIsRunning(false)
@@ -403,35 +465,13 @@ function App(): React.JSX.Element {
     setHotkeys(draftHotkeys)
     setHotkeyModifier(draftHotkeyModifier)
     setDailyGoal(draftDailyGoal ? Number.parseInt(draftDailyGoal, 10) : null)
+    setTodoTickerEnabled(draftTodoTickerEnabled)
+    setTodoTickerAffirmation(draftTodoTickerAffirmation.trim())
     setHotkeyError('')
     setRemainingSeconds(draftDurations[mode] * 60)
     setIsRunning(false)
     setSettingsOpen(false)
   }
-
-  const decorativeGridButton = (
-    <button
-      type="button"
-      className="h-12 w-12 shrink-0 bg-transparent p-0"
-      aria-label="Декоративная кнопка с шахматным узором"
-    >
-      <span className="grid h-full w-full grid-cols-5 grid-rows-5 gap-px p-1">
-        {Array.from({ length: 25 }, (_, index) => {
-          const row = Math.floor(index / 5)
-          const col = index % 5
-          const isAccent = (row + col) % 2 === 0
-          return (
-            <span
-              key={`${row}-${col}`}
-              className={isAccent ? 'block h-full w-full bg-accent' : 'block h-full w-full bg-transparent'}
-              aria-hidden
-            />
-          )
-        })}
-      </span>
-    </button>
-  )
-
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
@@ -448,7 +488,11 @@ function App(): React.JSX.Element {
       hotkeys,
       hotkeyModifier,
       theme,
-      dailyGoal
+      dailyGoal,
+      todoTicker: {
+        enabled: todoTickerEnabled,
+        affirmation: todoTickerAffirmation
+      }
     }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
   }, [
@@ -461,12 +505,24 @@ function App(): React.JSX.Element {
     mode,
     remainingSeconds,
     theme,
-    dailyGoal
+    dailyGoal,
+    todoTickerEnabled,
+    todoTickerAffirmation
   ])
 
   return (
-    <main className="flex h-screen min-h-0 items-stretch justify-center bg-background p-4">
-      <Card
+    <>
+      {shouldShowTodoTicker ? (
+        <div className="ticker-strip fixed inset-x-0 top-0 z-50 bg-accent py-1 text-xs text-accent-foreground">
+          <div className="ticker-track" aria-label="Список дел">
+            <span>{todoTickerText}</span>
+            <span aria-hidden>{todoTickerText}</span>
+          </div>
+        </div>
+      ) : null}
+      <main className="flex h-screen min-h-0 items-stretch justify-center bg-background p-4">
+        <Card
+        data-has-ticker={shouldShowTodoTicker ? 'true' : 'false'}
         className={`h-full min-h-0 w-full [&>[data-corner-plus]]:transition-transform [&>[data-corner-plus]]:duration-1000 ${
           isRunning
             ? '[&>[data-corner-plus]]:text-primary [&>[data-corner-plus]]:opacity-100 [&>[data-corner-plus]]:rotate-[135deg]'
@@ -745,6 +801,25 @@ function App(): React.JSX.Element {
                     </Button>
                   </div>
                 </div>
+                <div className="rounded-md border p-3">
+                  <p className="mb-2 text-sm text-muted-foreground">Бегущая строка — аффирмация</p>
+                  <div className="flex items-center justify-between gap-2 pb-3">
+                    <p className="text-sm text-muted-foreground">Включить</p>
+                    <Button
+                      type="button"
+                      variant={draftTodoTickerEnabled ? 'default' : 'outline'}
+                      onClick={() => setDraftTodoTickerEnabled((prev) => !prev)}
+                    >
+                      {draftTodoTickerEnabled ? 'On' : 'Off'}
+                    </Button>
+                  </div>
+                  <Input
+                    value={draftTodoTickerAffirmation}
+                    onChange={(event) => setDraftTodoTickerAffirmation(event.target.value)}
+                    placeholder="Например: Я двигаюсь к своим целям спокойно и уверенно"
+                    maxLength={240}
+                  />
+                </div>
               </div>
               <DialogFooter className="shrink-0 pt-2">
                 <Button onClick={applyDuration}>Сохранить</Button>
@@ -752,12 +827,9 @@ function App(): React.JSX.Element {
             </DialogContent>
           </Dialog>
           <Dialog open={statisticsOpen} onOpenChange={setStatisticsOpen}>
-            <div className="flex items-center gap-2">
-              {decorativeGridButton}
-              <DialogTrigger asChild>
-                <Button variant="ghost">Статистика</Button>
-              </DialogTrigger>
-            </div>
+            <DialogTrigger asChild>
+              <Button variant="ghost">Статистика</Button>
+            </DialogTrigger>
             <DialogContent className="grid h-screen w-screen max-h-none max-w-none grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-none p-4 sm:max-w-none">
               <DialogHeader>
                 <DialogTitle>Статистика</DialogTitle>
@@ -776,6 +848,7 @@ function App(): React.JSX.Element {
         </CardFooter>
       </Card>
     </main>
+    </>
   )
 }
 
